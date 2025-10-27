@@ -148,16 +148,20 @@ def calculate_similarity(image1_bytes: bytes, image2_bytes: bytes) -> tuple[floa
         aspect_diff = abs(aspect1 - aspect2)
         aspect_similarity = max(0, (1 - aspect_diff / max(aspect1, aspect2)) * 100)
         
-        # Weighted combination of all metrics
+        # Calculate variance across metrics (inconsistency penalty)
+        metric_scores = [structural_similarity, hist_similarity, edge_similarity, pixel_similarity]
+        metric_variance = np.std(metric_scores)
+        
+        # Weighted combination of all metrics with variance penalty
         weights = {
-            'structural': 0.35,
-            'histogram': 0.20,
-            'edge': 0.25,
-            'pixel': 0.15,
+            'structural': 0.30,
+            'histogram': 0.25,
+            'edge': 0.30,
+            'pixel': 0.10,
             'aspect': 0.05
         }
         
-        combined_similarity = (
+        base_similarity = (
             structural_similarity * weights['structural'] +
             hist_similarity * weights['histogram'] +
             edge_similarity * weights['edge'] +
@@ -165,8 +169,25 @@ def calculate_similarity(image1_bytes: bytes, image2_bytes: bytes) -> tuple[floa
             aspect_similarity * weights['aspect']
         )
         
+        # Apply variance penalty (high variance means inconsistent metrics = less confident match)
+        variance_penalty = min(metric_variance * 0.3, 15)  # Max 15% penalty
+        
+        # Apply non-linear scaling to spread scores better
+        # This prevents artificially high scores for different images
+        if base_similarity > 80:
+            # High similarity region - be more strict
+            adjusted_similarity = 60 + (base_similarity - 80) * 2.0
+        elif base_similarity > 60:
+            # Medium similarity - standard scaling
+            adjusted_similarity = 40 + (base_similarity - 60) * 1.0
+        else:
+            # Low similarity - compress further
+            adjusted_similarity = base_similarity * 0.7
+        
+        combined_similarity = adjusted_similarity - variance_penalty
+        
         # Add slight realistic variance
-        variance = random.uniform(-2, 2)
+        variance = random.uniform(-1.5, 1.5)
         similarity_score = max(0, min(100, combined_similarity + variance))
         
         # Determine confidence level based on multiple factors
