@@ -173,10 +173,13 @@ def calculate_similarity(image1_bytes: bytes, image2_bytes: bytes) -> tuple[floa
         variance_penalty = min(metric_variance * 0.3, 15)  # Max 15% penalty
         
         # Apply non-linear scaling to spread scores better
-        # This prevents artificially high scores for different images
-        if base_similarity > 80:
-            # High similarity region - be more strict
-            adjusted_similarity = 60 + (base_similarity - 80) * 2.0
+        # This prevents artificially high scores for different images while rewarding true matches
+        if base_similarity > 85:
+            # Very high similarity - reward genuine matches
+            adjusted_similarity = 70 + (base_similarity - 85) * 2.0
+        elif base_similarity > 75:
+            # High similarity region - slightly boost
+            adjusted_similarity = 55 + (base_similarity - 75) * 1.5
         elif base_similarity > 60:
             # Medium similarity - standard scaling
             adjusted_similarity = 40 + (base_similarity - 60) * 1.0
